@@ -11,8 +11,12 @@ const projectionCache = {
 	rows: [],
 };
 
+// the source image is decoded at full size (6000x2600, about 62 MB as RGBA) so frames are processed
+// one at a time rather than all at once, which keeps the peak memory to one frame's worth
+let queue = Promise.resolve();
+
 // process a single radar image and place it on the provided canvas
-const processRadar = async (data) => {
+const processRadarNow = async (data) => {
 	const {
 		user,
 		projection,
@@ -21,9 +25,6 @@ const processRadar = async (data) => {
 	const radarFinalSize = RADAR_FINAL_SIZE();
 
 	// get the image
-
-	// create radar context for destination image
-	const [, sourceCtx] = createCanvas(RADAR_FULL_SIZE);
 
 	// create the destination image
 	const destData = new ImageData(radarFinalSize.width, radarFinalSize.height);
@@ -42,11 +43,34 @@ const processRadar = async (data) => {
 		}
 	}
 
-	// load radar into source canvas
-	const radarSourceBitmap = await createImageBitmap(radarBlob);
-	// draw the entire image
-	sourceCtx.drawImage(radarSourceBitmap, 0, 0, RADAR_FULL_SIZE.width, RADAR_FULL_SIZE.height);
-	const sourceData = sourceCtx.getImageData(0, 0, RADAR_FULL_SIZE.width, RADAR_FULL_SIZE.height);
+	// only the part of the source image that the view samples from is needed, find its bounds.
+	// each row's source column is linear in x so the first and last columns bound it
+	const { rows } = projectionCache;
+	let minX = Infinity;
+	let maxX = -Infinity;
+	let minY = Infinity;
+	let maxY = -Infinity;
+	rows.forEach((row) => {
+		const first = row.b | 0; // eslint-disable-line no-bitwise
+		const last = ((radarFinalSize.width - 1) * row.m + row.b) | 0; // eslint-disable-line no-bitwise
+		minX = Math.min(minX, first, last);
+		maxX = Math.max(maxX, first, last);
+		minY = Math.min(minY, row.sourceY);
+		maxY = Math.max(maxY, row.sourceY);
+	});
+	const crop = {
+		x: Math.max(0, minX),
+		y: Math.max(0, minY),
+	};
+	crop.width = Math.min(RADAR_FULL_SIZE.width, maxX + 1) - crop.x;
+	crop.height = Math.min(RADAR_FULL_SIZE.height, maxY + 1) - crop.y;
+
+	// decode only that region of the radar image into a canvas of the same size
+	const radarSourceBitmap = await createImageBitmap(radarBlob, crop.x, crop.y, crop.width, crop.height);
+	const [, sourceCtx] = createCanvas(crop);
+	sourceCtx.drawImage(radarSourceBitmap, 0, 0);
+	radarSourceBitmap.close();
+	const sourceData = sourceCtx.getImageData(0, 0, crop.width, crop.height);
 
 	// loop through all destination pixels and lookup and get the inverse projected source data pixel
 	for (let y = 0; y < radarFinalSize.height; y += 1) {
@@ -56,7 +80,7 @@ const processRadar = async (data) => {
 			// eslint-disable-next-line no-bitwise
 			const sourceCol = (x * row.m + row.b) | 0; // not using row.xRegression saves a function call and closure on each pixel
 
-			const sourceIndex = ((row.sourceY * RADAR_FULL_SIZE.width) + sourceCol) * 4;
+			const sourceIndex = (((row.sourceY - crop.y) * crop.width) + (sourceCol - crop.x)) * 4;
 			const destIndex = ((y * radarFinalSize.width) + x) * 4;
 
 			// pass through the noise removal function which also makes black transparent
@@ -78,6 +102,13 @@ const processRadar = async (data) => {
 
 	// final copy to a dest canvas
 	return paintToCanvas(destData);
+};
+
+const processRadar = (data) => {
+	const result = queue.then(() => processRadarNow(data));
+	// keep the queue going even if this frame fails
+	queue = result.catch(() => {});
+	return result;
 };
 
 export default processRadar;

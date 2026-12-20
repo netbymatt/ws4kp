@@ -17,7 +17,7 @@ const radarFinalSize = () => {
 	return { ...FINAL_SIZES.standard };
 };
 
-// from https://mesonet.agron.iastate.edu/archive/data/yyyy/mm/dd/GIS/uscomp/n0r_yyyymmddhhmm.wld
+// from https://iem.weather.im/archive/data/yyyy/mm/dd/GIS/uscomp/n0r_yyyymmddhhmm.wld
 export const WORLD_TRANSFORM = {
 	A: 0.01,
 	D: 0.0,
@@ -37,7 +37,7 @@ export const TILE_GRID = {
 };
 
 // overridable radar host
-export const RADAR_HOST = 'mesonet.agron.iastate.edu';
+export const RADAR_HOST = 'iem.weather.im';
 
 // array indices for reference
 export const PX = 0;
