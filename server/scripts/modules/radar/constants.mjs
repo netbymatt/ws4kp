@@ -17,16 +17,6 @@ const radarFinalSize = () => {
 	return { ...FINAL_SIZES.standard };
 };
 
-// from https://iem.weather.im/archive/data/yyyy/mm/dd/GIS/uscomp/n0r_yyyymmddhhmm.wld
-export const WORLD_TRANSFORM = {
-	A: 0.01,
-	D: 0.0,
-	B: 0.0,
-	E: -0.01,
-	C: -126.0,
-	F: 50,
-};
-
 export const TILE_SIZE = { x: 510, y: 320 };
 
 // enough tiles to cover the largest view, plus one row and column for the shift that centres
@@ -36,8 +26,11 @@ export const TILE_GRID = {
 	y: Math.ceil(Math.max(...Object.values(FINAL_SIZES).map((size) => size.height)) / TILE_SIZE.y) + 1,
 };
 
-// overridable radar host
-export const RADAR_HOST = 'iem.weather.im';
+// the radar images come from the NCEP GeoServer as a WMS layer of the MRMS base reflectivity. the host
+// can be replaced with OVERRIDE_RADAR_HOST, which must serve the same path and layer
+export const RADAR_HOST = 'opengeo.ncep.noaa.gov';
+export const RADAR_SERVICE_PATH = '/geoserver/conus/conus_bref_qcd/ows';
+export const RADAR_LAYER = 'conus_bref_qcd';
 
 // array indices for reference
 export const PX = 0;
@@ -45,8 +38,11 @@ export const PY = 1;
 
 export const TILE_COUNT = { x: 10, y: 10 };
 export const TILE_FULL_SIZE = OUTPUTSIZES['radar-conus'];
-export const RADAR_FULL_SIZE = { width: 6000, height: 2600 };
 export const RADAR_FINAL_SIZE = radarFinalSize;
-// number of images in the radar loop. every caller of getRecentRadars() asks for this many so they
-// share one cache, a caller asking for fewer would evict the images the others are still using
-export const RADAR_IMAGE_COUNT = 6;
+// number of images in the radar loop, 13 at RADAR_IMAGE_SPACING covers 60 minutes. every caller of
+// getRecentRadars() asks for this many so they share one cache, a caller asking for fewer would evict
+// the images the others are still using
+export const RADAR_IMAGE_COUNT = 13;
+// minutes between the images in the loop. scans are published about every 2 minutes, the loop uses the
+// scan closest to each step back from the newest one
+export const RADAR_IMAGE_SPACING = 5;

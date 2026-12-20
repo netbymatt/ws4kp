@@ -32,8 +32,9 @@ const rewriteUrl = (_url) => {
 	if (url.origin === 'https://radar.weather.gov') return toProxy(url, 'radar');
 	if (url.origin === 'https://mesonet.agron.iastate.edu') return toProxy(url, 'mesonet');
 	if (url.origin === 'https://hrrrzarr.s3.amazonaws.com') return toProxy(url, 'hrrr');
-	// Handle override radar host
-	if (typeof OVERRIDES !== 'undefined' && OVERRIDES?.RADAR_HOST && url.origin === `https://${OVERRIDES.RADAR_HOST}`) return toProxy(url, 'mesonet');
+	// the radar host, or the host that replaces it, the proxy forwards to the same one
+	if (url.origin === 'https://opengeo.ncep.noaa.gov') return toProxy(url, 'ncep');
+	if (typeof OVERRIDES !== 'undefined' && OVERRIDES?.RADAR_HOST && url.origin === `https://${OVERRIDES.RADAR_HOST}`) return toProxy(url, 'ncep');
 
 	return url;
 };

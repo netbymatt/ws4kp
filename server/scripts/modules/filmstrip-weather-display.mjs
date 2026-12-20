@@ -166,8 +166,8 @@ class FilmstripWeatherDisplay extends WeatherDisplay {
 		});
 		this.offsetFrames(previous);
 
-		// rebuild the frames at the new size. the source images are cached, so this re-projects
-		// what is already in memory rather than downloading it again
+		// rebuild the frames at the new size. radar images are requested at the size of the view,
+		// so this downloads them again
 		await this.getData(this.weatherParameters, true);
 		if (this.active) this.drawCanvas();
 	}

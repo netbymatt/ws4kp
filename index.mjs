@@ -2,7 +2,7 @@ import 'dotenv/config';
 import express from 'express';
 import { readFile } from 'node:fs/promises';
 import {
-	weatherProxy, radarProxy, outlookProxy, mesonetProxy, forecastProxy, hrrrProxy,
+	weatherProxy, radarProxy, outlookProxy, mesonetProxy, forecastProxy, hrrrProxy, ncepRadarProxy,
 } from './proxy/handlers.mjs';
 import playlistGenerator from './src/playlist.mjs';
 import OVERRIDES from './src/overrides.mjs';
@@ -134,6 +134,7 @@ if (!process.env?.STATIC) {
 	app.use('/hrrr/', hrrrProxy);
 	app.use('/spc/', outlookProxy);
 	app.use('/mesonet/', mesonetProxy);
+	app.use('/ncep/', ncepRadarProxy);
 	app.use('/forecast/', forecastProxy);
 
 	// Playlist route is available in server mode (not in static mode)

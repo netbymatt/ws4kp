@@ -9,12 +9,12 @@ import { PX, PY } from '../radar/constants.mjs';
 
 /**
  * Reflectivity scale stops, in dBZ.
- * From 20 dBZ up, each colour is what the lookup in radar/filter-noise.mjs
- * outputs for the matching radar colour, so the render looks like the
- * post-processed composite. The original colour is kept in the trailing
- * comment. 5-15 dBZ stay as they were: the lookup would make them
- * transparent, but they are meant to show. 70 and 75 dBZ have no entry in the
- * lookup, so they are unchanged too.
+ * From 20 dBZ up, each colour is the Local Radar's colour for the n0r level
+ * of the same dBZ (the bands in radar/palette.mjs), so the render looks like
+ * the post-processed composite. The original colour is kept in the trailing
+ * comment. 5-15 dBZ stay as they were: the Local Radar leaves them
+ * transparent, but they are meant to show. 70 and 75 dBZ keep their own
+ * colours.
  */
 const DBZ_STOPS = [
 	[5, [4, 233, 231]],

@@ -1,19 +1,4 @@
-import {
-	WORLD_TRANSFORM, RADAR_FINAL_SIZE, PX, PY,
-} from './constants.mjs';
-
-const radarSourceGenerator = ({
-	A, D, B, E, C, F,
-}) => {
-	const det = A * E - B * D;
-	return ([lon, lat]) => {
-		const col = (E * (lon - C) - B * (lat - F)) / det;
-		const row = (A * (lat - F) - D * (lon - C)) / det;
-		return [col, row];
-	};
-};
-
-const radarSourceXyFromLonLat = radarSourceGenerator(WORLD_TRANSFORM);
+import { RADAR_FINAL_SIZE, PX, PY } from './constants.mjs';
 
 const shiftPixelForUserGenerator = (user) => {
 	const radarFinalSize = RADAR_FINAL_SIZE();
@@ -25,6 +10,6 @@ const shiftPixelForUserGenerator = (user) => {
 };
 
 export {
-	radarSourceXyFromLonLat,
+	// eslint-disable-next-line import-x/prefer-default-export
 	shiftPixelForUserGenerator,
 };

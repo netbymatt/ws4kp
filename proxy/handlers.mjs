@@ -37,18 +37,27 @@ export const outlookProxy = async (req, res) => {
 	});
 };
 
-// Iowa State Mesonet proxy with configurable host
+// Iowa State Mesonet proxy
 export const mesonetProxy = async (req, res) => {
 	// Determine if this is a binary file (images)
 	const isBinary = req.path.match(/\.(png|jpg|jpeg|gif|webp|ico)$/i);
 
-	// Use override radar host if provided, otherwise default to mesonet
-	const radarHost = OVERRIDES.RADAR_HOST || 'mesonet.agron.iastate.edu';
-
-	await cache.handleRequest(req, res, `https://${radarHost}`, {
-		serviceName: `Iowa State Mesonet (${radarHost})`,
+	await cache.handleRequest(req, res, 'https://mesonet.agron.iastate.edu', {
+		serviceName: 'Iowa State Mesonet',
 		skipParams: [], // No parameters to skip for Mesonet
 		encoding: isBinary ? 'binary' : 'utf8', // Use binary encoding for images
+	});
+};
+
+// NCEP GeoServer proxy for the radar images, the host can be replaced with OVERRIDE_RADAR_HOST
+export const ncepRadarProxy = async (req, res) => {
+	const radarHost = OVERRIDES.RADAR_HOST || 'opengeo.ncep.noaa.gov';
+
+	await cache.handleRequest(req, res, `https://${radarHost}`, {
+		serviceName: `NCEP radar (${radarHost})`,
+		skipParams: [],
+		// the images and the capabilities document share one path, binary passes both through unchanged
+		encoding: 'binary',
 	});
 };
 
