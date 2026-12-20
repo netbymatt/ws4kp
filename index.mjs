@@ -148,6 +148,18 @@ const dataEndpoints = {
 	stations: stationInfo,
 };
 
+// zone outlines by state and zone type (datagenerators/zones.mjs), read from disk so they can be
+// regenerated without a restart. a state without a file falls back to the api in the browser.
+// cached for a day without the immutable flag, so regenerated files are picked up
+app.use('/data/zones', express.static('./datagenerators/output/zones', {
+	etag: true,
+	lastModified: true,
+	fallthrough: false,
+	setHeaders: (res) => {
+		res.setHeader('Cache-Control', 'public, max-age=86400');
+	},
+}));
+
 Object.entries(dataEndpoints).forEach(([name, data]) => {
 	app.get(`/data/${name}.json`, (req, res) => {
 		res.set({

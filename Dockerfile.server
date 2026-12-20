@@ -24,6 +24,7 @@ COPY src ./src
 COPY views ./views
 COPY server/music ./server/music
 COPY datagenerators/output/travelcities.json datagenerators/output/regionalcities.json datagenerators/output/stations.json ./datagenerators/output/
+COPY datagenerators/output/zones ./datagenerators/output/zones
 # includes any custom scripts (server/scripts/custom*.*), which the build copies to dist/scripts
 COPY --from=build /app/dist ./dist
 

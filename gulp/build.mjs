@@ -111,6 +111,10 @@ const copyDataFiles = () => src([
 	'datagenerators/output/stations.json',
 ]).pipe(dest('./dist/data'));
 
+// zone outlines by state and zone type, any states that have been generated
+const copyZoneFiles = () => src('datagenerators/output/zones/*.json', { allowEmpty: true })
+	.pipe(dest('./dist/data/zones'));
+
 const imageSources = [
 	'server/fonts/**',
 	'server/images/**',
@@ -131,7 +135,7 @@ const logVersion = async () => {
 	log(`Built version: ${await getVersion()}`);
 };
 
-const buildDist = series(clean, parallel(buildJs, buildCss, compressHtml, copyOtherFiles, copyDataFiles, copyImageSources, buildPlaylist), logVersion);
+const buildDist = series(clean, parallel(buildJs, buildCss, compressHtml, copyOtherFiles, copyDataFiles, copyZoneFiles, copyImageSources, buildPlaylist), logVersion);
 
 export default buildDist;
 
