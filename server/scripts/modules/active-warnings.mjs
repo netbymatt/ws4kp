@@ -11,21 +11,44 @@ import { StationInfo } from './utils/data-loader.mjs';
 import setTiles from './radar/tiles.mjs';
 import calcView from './radar/view.mjs';
 import getRecentRadars from './radar/get-recent.mjs';
+import { getZones, mergePolygons, polygonsOf } from './utils/zones.mjs';
 import {
 	RADAR_FINAL_SIZE, RADAR_IMAGE_COUNT, PX, PY,
 } from './radar/constants.mjs';
 
-// the warnings that are issued with a polygon, most significant first. the order is used for the
-// color key and to draw the most significant warning on top
+// the warnings with a color of their own, most significant first. the order is used for the color key
+// and to draw the most significant warning on top. storm-based warnings arrive with a polygon, the
+// others are issued by zone and are drawn with the outlines of their zones. warnings that happen in
+// different seasons or places can share a hue, they are seldom on the same map
 const WARNING_TYPES = [
 	{ event: 'Tornado Warning', label: 'Tornado', color: '#ff0000' },
 	{ event: 'Severe Thunderstorm Warning', label: 'Severe T\'Storm', color: '#ffff00' },
 	{ event: 'Flash Flood Warning', label: 'Flash Flood', color: '#00ff00' },
 	{ event: 'Extreme Wind Warning', label: 'Extreme Wind', color: '#ff00ff' },
+	{ event: 'Tsunami Warning', label: 'Tsunami', color: '#ff6347' },
+	{ event: 'Storm Surge Warning', label: 'Storm Surge', color: '#b524f7' },
+	{ event: 'Hurricane Warning', label: 'Hurricane', color: '#dc143c' },
+	{ event: 'Typhoon Warning', label: 'Typhoon', color: '#dc143c' },
 	{ event: 'Snow Squall Warning', label: 'Snow Squall', color: '#ffffff' },
+	{ event: 'Blizzard Warning', label: 'Blizzard', color: '#ff4500' },
+	{ event: 'Ice Storm Warning', label: 'Ice Storm', color: '#ee82ee' },
+	{ event: 'Winter Storm Warning', label: 'Winter Storm', color: '#ff69b4' },
+	{ event: 'Lake Effect Snow Warning', label: 'Lake Effect Snow', color: '#20b2aa' },
 	{ event: 'Dust Storm Warning', label: 'Dust Storm', color: '#deb887' },
+	{ event: 'Blowing Dust Warning', label: 'Blowing Dust', color: '#cd853f' },
+	{ event: 'High Wind Warning', label: 'High Wind', color: '#daa520' },
+	{ event: 'Tropical Storm Warning', label: 'Tropical Storm', color: '#f08080' },
 	{ event: 'Special Marine Warning', label: 'Special Marine', color: '#ffa500' },
+	{ event: 'Avalanche Warning', label: 'Avalanche', color: '#87cefa' },
 	{ event: 'Flood Warning', label: 'Flood', color: '#00ffff' },
+	{ event: 'Coastal Flood Warning', label: 'Coastal Flood', color: '#3cb371' },
+	{ event: 'Lakeshore Flood Warning', label: 'Lakeshore Flood', color: '#3cb371' },
+	{ event: 'High Surf Warning', label: 'High Surf', color: '#66cdaa' },
+	{ event: 'Extreme Heat Warning', label: 'Extreme Heat', color: '#ff7f50' },
+	{ event: 'Red Flag Warning', label: 'Red Flag', color: '#ff1493' },
+	{ event: 'Extreme Cold Warning', label: 'Extreme Cold', color: '#1e90ff' },
+	{ event: 'Hard Freeze Warning', label: 'Hard Freeze', color: '#9400d3' },
+	{ event: 'Freeze Warning', label: 'Freeze', color: '#6495ed' },
 ];
 
 // any other warning that arrives with a polygon takes one of these, in alphabetical order of the event
@@ -74,7 +97,8 @@ const fetchAlerts = (params, options) => {
 	return safeJson(url, options);
 };
 
-// all the warnings that have a polygon for the provided states, or null if the request failed
+// all the warnings for the provided states with a polygon or the outlines of their zones, or null if
+// the request failed
 const getWarnings = async (states, stillWaiting) => {
 	const [land, marine] = await Promise.all([
 		fetchAlerts({ area: states.join(',') }, { retryCount: 3, stillWaiting }),
@@ -86,9 +110,31 @@ const getWarnings = async (states, stillWaiting) => {
 
 	const warnings = new Map();
 	[...(land.features ?? []), ...(marine?.features ?? [])].forEach((alert) => {
-		if (alert.geometry && isWarning(alert)) warnings.set(alert.id, alert);
+		if (isWarning(alert)) warnings.set(alert.id, alert);
 	});
-	return [...warnings.values()];
+	const all = [...warnings.values()];
+
+	// a warning issued by zone has no polygon of its own. the zones of all the warnings of one type are
+	// merged into one outline without the borders between them: a warning is often split into several
+	// alerts for different zones, and they are drawn in the same color
+	const zonesByEvent = new Map();
+	all.filter((alert) => !alert.geometry).forEach((alert) => {
+		const { event } = alert.properties;
+		if (!zonesByEvent.has(event)) zonesByEvent.set(event, new Set());
+		(alert.properties.affectedZones ?? []).forEach((url) => zonesByEvent.get(event).add(url));
+	});
+
+	// a zone that can not be loaded is left off the map, the rest of the warning is still shown
+	const zones = await getZones([...new Set([...zonesByEvent.values()].flatMap((urls) => [...urls]))]);
+	const byZone = [...zonesByEvent].map(([event, urls]) => ({
+		properties: { event },
+		geometry: {
+			type: 'MultiPolygon',
+			coordinates: mergePolygons([...urls].flatMap((url) => zones.get(url) ?? [])),
+		},
+	})).filter((warning) => warning.geometry.coordinates.length > 0);
+
+	return [...all.filter((alert) => alert.geometry), ...byZone];
 };
 
 // clip a ring of [x, y] to the view, what is left has fewer than 3 points when the ring is outside
@@ -116,13 +162,6 @@ const clipToView = (ring, size) => [
 	});
 	return result;
 }, ring);
-
-// geojson coordinates as a list of polygons, each [outline, hole, hole, ...]
-const polygonsOf = (geometry) => {
-	if (geometry.type === 'Polygon') return [geometry.coordinates];
-	if (geometry.type === 'MultiPolygon') return geometry.coordinates;
-	return [];
-};
 
 // the warnings that have at least one polygon on the map, with those polygons in view pixels
 const warningsInView = (alerts, { user, projection, radarFinalSize }) => {
