@@ -17,6 +17,9 @@ const radarFinalSize = () => {
 	return { ...FINAL_SIZES.standard };
 };
 
+// the standard view, for anything that must not change with the display mode
+export const RADAR_STANDARD_SIZE = Object.freeze({ ...FINAL_SIZES.standard });
+
 export const TILE_SIZE = { x: 510, y: 320 };
 
 // enough tiles to cover the largest view, plus one row and column for the shift that centres
