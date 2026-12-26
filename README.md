@@ -6,6 +6,14 @@ A live version of this project is available at https://weatherstar.netbymatt.com
 
 To run your own copy, see [Quick Start](#quick-start).
 
+## What's new in v8.3
+
+This release adds a new warnings display and changes where the radar comes from:
+
+* **Active Warnings** is a new display that shows a map of the warnings in effect around your location, drawn over the latest radar image with a color key. The display only appears when a warning is on the map, plays right after Hazards at the start of the loop, and is not available for Alaska or Hawaii.
+* **New Radar Source** Local Radar now uses the MRMS base reflectivity from NOAA's [NCEP](https://www.ncep.noaa.gov/) GeoServer instead of the Iowa State Mesonet. The images are only downloaded for your area, a significant bandwidth savings!
+* **Longer Radar Loop** Local Radar now loops the last 60 minutes in 5-minute steps (13 images), up from 6 images.
+
 ## What's new in v8.0
 
 This release adds one major feature and a lot of work behind the scenes:
@@ -23,9 +31,9 @@ This project aims to bring back the feel of the 90s with a weather forecast that
 
 I've made several changes to this WeatherStar 4000 simulation compared to the original hardware unit and the code that this was forked from.
 
-* Radar displays the timestamp of the image. Local Radar is not available for Alaska or Hawaii.
+* Radar displays the timestamp of the image and loops the last 60 minutes in 5-minute steps. Local Radar is not available for Alaska or Hawaii.
 * A new Future Radar display loops forecast radar reflectivity from the HRRR model for the next several hours. It is only available within the continental United States.
-* A new Active Warnings display shows a map of the warning polygons (tornado, severe thunderstorm, flash flood and others) in effect around your location over the latest radar image, with a color key. It only displays when a warning polygon is on the map, and is not available for Alaska or Hawaii.
+* A new Active Warnings display shows a map of the warnings in effect around your location over the latest radar image, with a color key.  It only displays when a warning is on the map, and is not available for Alaska or Hawaii.
 * A new hour-by-hour graph of the temperature, dewpoint, cloud cover and precipitation chances for the next 36 hours (48 hours in Widescreen Enhanced).
 * A new hourly forecast display for the next 24 hours is available, and is shown in the style of the travel cities forecast. (off by default because it duplicates the hourly graph)
 * The SPC Outlook is shown in the style of the old air quality screen. This shows the probability of severe weather over the next 3 days at your location. SPC outlook only displays if you're within one of the highlight areas over the next 3 days. You can view the [maps](https://www.weather.gov/crh/outlooks) and pick a location within one of the risk categories to see if the screen is working for you.
