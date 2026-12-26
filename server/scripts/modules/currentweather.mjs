@@ -90,7 +90,7 @@ class CurrentWeather extends WeatherDisplay {
 			}
 
 			// Check if request was successful and has data
-			if (candidateObservation && candidateObservation.features?.length > 0 && isObsFresh(candidateObservation.features[0].properties.timestamp)) {
+			if (candidateObservation && candidateObservation.features?.length > 0) {
 				// Attempt making observation data usable with METAR data
 				const originalData = { ...candidateObservation.features[0].properties };
 				candidateObservation.features[0].properties = augmentObservationWithMetar(candidateObservation.features[0].properties);
@@ -110,16 +110,18 @@ class CurrentWeather extends WeatherDisplay {
 					debugContext: 'currentweather',
 				});
 
-				// copy enhanced data and restore the timestamp if it was overwritten by older data from mapclick
-
+				// copy enhanced data, the timestamp is the newer of the api and mapclick
 				candidateObservation.features[0].properties = enhancedResult.data;
 
 				const { missingRequired, missingOptional } = enhancedResult;
 				const missingOptionalCount = missingOptional.length;
 
+				// Check final data age, this is after the MapClick fallback because it may have provided a newer observation
+				const isFresh = isObsFresh(enhancedResult.data.timestamp);
+
 				// Check final data quality
 				// Allow one optional field to be missing
-				if (missingRequired.length === 0 && missingOptionalCount <= 1) {
+				if (isFresh && missingRequired.length === 0 && missingOptionalCount <= 1) {
 					// Station data is good, use it
 					observations = candidateObservation;
 					filledFromMetar = metarReplacements;
@@ -131,6 +133,10 @@ class CurrentWeather extends WeatherDisplay {
 					if (debugFlag('currentweather') && missingOptional.length > 0) {
 						console.log(`Data for station ${stationId} is missing optional fields: ${missingOptional.join(', ')} (acceptable)`);
 					}
+				} else if (!isFresh) {
+					if (debugFlag('currentweather')) {
+						console.log(`Data for station ${stationId} is too old: ${enhancedResult.data.timestamp} (trying next station)`);
+					}
 				} else {
 					const allMissing = [...missingRequired, ...missingOptional];
 					if (debugFlag('currentweather')) {
@@ -140,10 +146,8 @@ class CurrentWeather extends WeatherDisplay {
 			} else if (debugFlag('verbose-failures')) {
 				if (!candidateObservation) {
 					console.log(`Current Conditions for station ${stationId} failed, trying next station`);
-				} else if (candidateObservation.features?.length === 0) {
-					console.log(`No features returned for station ${stationId}, trying next station`);
 				} else {
-					console.log('Observation is > 1 hour old');
+					console.log(`No features returned for station ${stationId}, trying next station`);
 				}
 			}
 		}
