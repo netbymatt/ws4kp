@@ -5,9 +5,9 @@ import {
 } from './constants.mjs';
 
 // the view of the radar base map for a location: the size of the finished image, the projection
-// and the user's location in map pixels. this is arithmetic only, no network and no rendering
-const calcView = (weatherParameters) => {
-	const radarFinalSize = RADAR_FINAL_SIZE();
+// and the user's location in map pixels. this is arithmetic only, no network and no rendering.
+// the size is that of the current display mode unless another is provided
+const calcView = (weatherParameters, radarFinalSize = RADAR_FINAL_SIZE()) => {
 	const projection = createProjection('radar-conus');
 	const user = projection.forward([weatherParameters.longitude, weatherParameters.latitude]);
 	const projected = [...user];

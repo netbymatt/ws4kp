@@ -1,5 +1,6 @@
 // map of the warnings in effect around the location, drawn over the radar base map
-// only shown when at least one warning polygon falls inside the map
+// only shown when at least one warning polygon falls inside the standard size map,
+// whatever the display mode, so every mode shows the same warnings
 
 import STATUS from './status.mjs';
 import WeatherDisplay from './weatherdisplay.mjs';
@@ -13,7 +14,7 @@ import calcView from './radar/view.mjs';
 import getRecentRadars from './radar/get-recent.mjs';
 import { getZones, mergePolygons, polygonsOf } from './utils/zones.mjs';
 import {
-	RADAR_FINAL_SIZE, RADAR_IMAGE_COUNT, PX, PY,
+	RADAR_FINAL_SIZE, RADAR_STANDARD_SIZE, RADAR_IMAGE_COUNT, PX, PY,
 } from './radar/constants.mjs';
 
 // the warnings with a color of their own, most significant first. the order is used for the color key
@@ -137,13 +138,13 @@ const getWarnings = async (states, stillWaiting) => {
 	return [...all.filter((alert) => alert.geometry), ...byZone];
 };
 
-// clip a ring of [x, y] to the view, what is left has fewer than 3 points when the ring is outside
-const clipToView = (ring, size) => [
+// clip a ring of [x, y] to the limits, what is left has fewer than 3 points when the ring is outside
+const clipToLimits = (ring, limits) => [
 	// axis, limit, true when the inside is the greater side
-	[PX, 0, true],
-	[PX, size.width, false],
-	[PY, 0, true],
-	[PY, size.height, false],
+	[PX, limits.left, true],
+	[PX, limits.right, false],
+	[PY, limits.top, true],
+	[PY, limits.bottom, false],
 ].reduce((points, [axis, limit, greater]) => {
 	const inside = (point) => (greater ? point[axis] >= limit : point[axis] <= limit);
 	const crossing = (a, b) => {
@@ -163,8 +164,9 @@ const clipToView = (ring, size) => [
 	return result;
 }, ring);
 
-// the warnings that have at least one polygon on the map, with those polygons in view pixels
-const warningsInView = (alerts, { user, projection, radarFinalSize }) => {
+// the warnings that have at least one polygon in the standard view, with those polygons in pixels of
+// the view being shown. the standard view is always inside of the larger ones
+const warningsInView = (alerts, { user, projection, radarFinalSize }, standard) => {
 	const left = user[PX] - (radarFinalSize.width / 2);
 	const top = user[PY] - (radarFinalSize.height / 2);
 	const toView = (lonLat) => {
@@ -172,11 +174,19 @@ const warningsInView = (alerts, { user, projection, radarFinalSize }) => {
 		return [position[PX] - left, position[PY] - top];
 	};
 
+	const { width, height } = standard.radarFinalSize;
+	const limits = {
+		left: standard.user[PX] - (width / 2) - left,
+		right: standard.user[PX] + (width / 2) - left,
+		top: standard.user[PY] - (height / 2) - top,
+		bottom: standard.user[PY] + (height / 2) - top,
+	};
+
 	return alerts.map((alert) => ({
 		event: alert.properties.event,
 		polygons: polygonsOf(alert.geometry)
 			.map((rings) => rings.map((ring) => ring.map(toView)))
-			.filter((rings) => rings[0] && clipToView(rings[0], radarFinalSize).length >= 3),
+			.filter((rings) => rings[0] && clipToLimits(rings[0], limits).length >= 3),
 	})).filter((warning) => warning.polygons.length > 0);
 };
 
@@ -275,7 +285,9 @@ class ActiveWarnings extends WeatherDisplay {
 
 		try {
 			const view = calcView(this.weatherParameters);
-			const states = await statesInView(view, this.weatherParameters.state);
+			// warnings are selected by the standard view in every display mode
+			const standard = calcView(this.weatherParameters, RADAR_STANDARD_SIZE);
+			const states = await statesInView(standard, this.weatherParameters.state);
 			const warnings = await getWarnings(states, () => this.stillWaiting());
 			// turned off while the request was running
 			if (!this.isEnabled) return;
@@ -291,7 +303,7 @@ class ActiveWarnings extends WeatherDisplay {
 			}
 
 			this.data = warnings;
-			await this.buildMap(view);
+			await this.buildMap(view, standard);
 		} catch (error) {
 			console.error(`Unexpected Active Warnings error: ${error.message}`);
 			this.setScreens(0);
@@ -300,9 +312,9 @@ class ActiveWarnings extends WeatherDisplay {
 	}
 
 	// all of the rendering happens here so that drawCanvas() has nothing to do but show the result
-	async buildMap(view) {
+	async buildMap(view, standard) {
 		this.view = view;
-		const warnings = warningsInView(this.data, view);
+		const warnings = warningsInView(this.data, view, standard);
 
 		if (debugFlag(this.elemId)) {
 			console.log(`ActiveWarnings: ${warnings.length} of ${this.data.length} warning polygons are on the map [${warnings.map((warning) => warning.event).join(', ')}]`);
@@ -409,7 +421,8 @@ class ActiveWarnings extends WeatherDisplay {
 		this.clearRadar();
 	}
 
-	// the map is drawn for one view size, and a larger view can bring more warnings on to it
+	// the map is drawn for one view size. the warnings on it are the same in every mode, but they have to
+	// be drawn again to fit the new view
 	async modeChanged() {
 		if (!this.isEnabled || !this.view) return;
 		if (this.status !== STATUS.loaded && this.status !== STATUS.noData) return;
