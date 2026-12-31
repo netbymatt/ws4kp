@@ -20,6 +20,16 @@ import setHeadend from './headend.mjs';
 import { StationInfo } from './utils/data-loader.mjs';
 import isObsFresh from './utils/is-obs-fresh.mjs';
 
+// barometric pressure trend, compares the latest reading with the one closest to an hour older
+const PRESSURE_TREND_TARGET = 60; // minutes
+const PRESSURE_TREND_MIN = 45; // minutes
+const PRESSURE_TREND_MAX = 90; // minutes
+// pascals per hour, most stations report in steps of 0.01 inHg (34 Pa) so this needs a change of two steps in an hour
+const PRESSURE_TREND_THRESHOLD = 60;
+// drawn in the Star4000 fonts to match the text
+const ARROW_UP = '\u2191';
+const ARROW_DOWN = '\u2193';
+
 class CurrentWeather extends WeatherDisplay {
 	constructor(navId, elemId) {
 		super(navId, elemId, 'Current Conditions', true);
@@ -40,6 +50,7 @@ class CurrentWeather extends WeatherDisplay {
 		let observations;
 		let station;
 		let filledFromMetar = [];
+		let usedMapClick = false;
 
 		const metarFields = [
 			{ name: 'temperature', check: (orig, metar) => orig.temperature?.value === null && metar.temperature?.value !== null },
@@ -125,6 +136,7 @@ class CurrentWeather extends WeatherDisplay {
 					// Station data is good, use it
 					observations = candidateObservation;
 					filledFromMetar = metarReplacements;
+					usedMapClick = enhancedResult.wasImproved;
 
 					// icon may not be supplied on every observation from 5-minute update stations
 					// pull the icon from up to an hour ago
@@ -163,7 +175,7 @@ class CurrentWeather extends WeatherDisplay {
 		}
 
 		// we only get here if there was no error above
-		this.data = parseData({ ...observations, station });
+		this.data = parseData({ ...observations, station, usedMapClick });
 		this.getDataCallback();
 
 		// Check final data age
@@ -303,20 +315,39 @@ const parseData = (data) => {
 	const iconResult = largeIcon(observations.icon);
 	data.Icon = iconResult || observations.icon; // Use original icon if getLargeIcon returns false
 
-	data.PressureDirection = '';
+	// MapClick pressure may not be comparable to the api's older readings, so no trend is shown when it was used
+	data.PressureDirection = data.usedMapClick ? '' : pressureTrend(data.features);
 	data.TextConditions = observations.textDescription;
 
 	// set wind speed of 0 as calm
 	if (data.WindSpeed === 0) data.WindSpeed = 'Calm';
 
-	// if two measurements are available, use the difference (in pascals) to determine pressure trend
-	if (data.features.length > 1 && data.features[1].properties.barometricPressure?.value) {
-		const pressureDiff = (observations.barometricPressure.value - data.features[1].properties.barometricPressure.value);
-		if (pressureDiff > 150) data.PressureDirection = 'R';
-		if (pressureDiff < -150) data.PressureDirection = 'F';
-	}
-
 	return data;
+};
+
+// determine the pressure trend: an up arrow (rising), a down arrow (falling) or an empty string for steady or not enough data
+const pressureTrend = (features) => {
+	const readings = features
+		.map(({ properties }) => ({
+			time: DateTime.fromISO(properties.timestamp).toMillis(),
+			value: properties.barometricPressure?.value ?? null,
+		}))
+		.filter(({ value }) => value !== null)
+		.sort((a, b) => b.time - a.time);
+	if (readings.length < 2) return '';
+
+	// find the reading closest to the target age, relative to the latest reading
+	const [latest, ...older] = readings;
+	const [reference] = older
+		.map(({ time, value }) => ({ value, minutes: (latest.time - time) / 60_000 }))
+		.filter(({ minutes }) => minutes >= PRESSURE_TREND_MIN && minutes <= PRESSURE_TREND_MAX)
+		.sort((a, b) => Math.abs(a.minutes - PRESSURE_TREND_TARGET) - Math.abs(b.minutes - PRESSURE_TREND_TARGET));
+	if (!reference) return '';
+
+	const changePerHour = (latest.value - reference.value) / (reference.minutes / 60);
+	if (changePerHour >= PRESSURE_TREND_THRESHOLD) return ARROW_UP;
+	if (changePerHour <= -PRESSURE_TREND_THRESHOLD) return ARROW_DOWN;
+	return '';
 };
 
 // default to the latest data in the provided observations, but use older data if something is missing
